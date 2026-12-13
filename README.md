@@ -1,124 +1,127 @@
 # Screenshot Search MCP 📸🔎
 
-שרת MCP שהופך את **הטקסט שבתוך צילומי המסך** לניתן לחיפוש.
-שואלים את Claude "תמצא את צילום המסך עם הסיסמה של הוויפי", והוא מוצא אותו, מציג את הטקסט ואפילו את התמונה עצמה.
+**English** | [עברית](README.he.md)
 
-- **OCR** בעברית ובאנגלית (Tesseract)
-- **חיפוש מלא-טקסט** ב-SQLite FTS5 עם tokenizer מסוג trigram, כך ש"סיסמה" מוצא גם "והסיסמה"
-- **אינדוקס מצטבר**: רק תמונות חדשות או ששונו עוברות OCR, ותמונות שנמחקו יוצאות מהאינדקס
-- **שינוי שמות לפי התוכן**: "Screenshot 2026-12-06 101010.png" הופך ל-"2026-12-06 סיסמה לוויפי.png", רק אחרי אישור, ועם אפשרות ביטול
-- תמיכה בצילומי מסך במצב כהה (Dark mode)
-- 53 טסטים, כולל בדיקת OCR אמיתית מקצה לקצה
+An MCP server that makes **the text inside your screenshots** searchable.
+Ask Claude "find the screenshot with the Wi-Fi password", and it finds it, shows you the text, and can even show you the image itself.
+
+- **OCR** in Hebrew and English (Tesseract)
+- **Full-text search** with SQLite FTS5 and a trigram tokenizer, so a search for a word also finds it inside longer words (important for Hebrew, where prefixes attach to the word)
+- **Incremental indexing**: only new or changed images are OCR'd, and deleted images are removed from the index
+- **Rename by content**: `Screenshot 2026-12-06 101010.png` becomes `2026-12-06 WiFi password.png`, only after approval, and every rename can be undone
+- Dark-mode screenshots are supported
+- 53 tests, including a real end-to-end OCR test
 
 ---
 
-## הכלים ש-Claude מקבל
+## Tools Claude gets
 
-| כלי | מה הוא עושה |
+| Tool | What it does |
 |---|---|
-| `index_screenshots` | סורק את התיקיות ומריץ OCR על תמונות חדשות |
-| `search_screenshots` | חיפוש לפי מילים, עם סינון אופציונלי לפי "N הימים האחרונים" |
-| `get_screenshot_text` | מחזיר את כל הטקסט שזוהה בצילום אחד |
-| `view_screenshot` | מחזיר את התמונה עצמה, כדי ש-Claude יוכל לראות אותה |
-| `recent_screenshots` | הצילומים האחרונים |
-| `index_status` | מצב המערכת: תיקיות, כמות באינדקס, האם ה-OCR עובד |
-| `suggest_screenshot_names` | **תצוגה מקדימה** של שמות חדשים לפי הטקסט. לא משנה כלום בדיסק |
-| `rename_screenshots` | משנה שמות, רק אחרי שהמשתמש אישר את הרשימה |
-| `undo_renames` | מחזיר את השמות הקודמים |
+| `index_screenshots` | Scans the folders and OCRs new images |
+| `search_screenshots` | Searches by words, optionally only in the last N days |
+| `get_screenshot_text` | Returns all the text read from one screenshot |
+| `view_screenshot` | Returns the image itself, so Claude can look at it |
+| `recent_screenshots` | Lists the newest screenshots |
+| `index_status` | System status: folders, index size, whether OCR works |
+| `suggest_screenshot_names` | **Preview** of new names based on the text. Changes nothing on disk |
+| `rename_screenshots` | Renames files, only after the user approved the list |
+| `undo_renames` | Restores the previous names |
 
-**שינוי שמות בטוח:** משנים רק צילומים שבאינדקס, הקובץ נשאר באותה תיקייה ושומר על הסיומת, קובץ קיים לעולם לא נדרס (מתווסף " (2)"), תווים שאסורים ב-Windows מוסרים, וכל שינוי נרשם בטבלת היסטוריה כדי שאפשר יהיה לבטל אותו.
+**Safe renaming:** only indexed screenshots can be renamed; a file stays in its folder and keeps its extension; an existing file is never overwritten (` (2)` is added instead); characters Windows forbids are removed; and every rename is logged in a history table so it can be undone.
 
 ---
 
-## ארכיטקטורה
+## Architecture
 
-הפרויקט בנוי ב**שכבות** (Layered Architecture). כל שכבה מכירה רק את השכבות שמתחתיה:
+The project uses a **layered architecture**. Each layer only knows the layers below it:
 
 ```
 ┌──────────────────────────────────────────────┐
-│  server/       שכבת MCP: הגדרת הכלים ועיצוב  │  ← Presentation
-│                הפלט. דקה בכוונה, בלי לוגיקה  │
+│  server/     MCP layer: tool definitions and │  ← Presentation
+│              output formatting. Thin, no     │
+│              business logic                  │
 ├──────────────────────────────────────────────┤
-│  services/     מקרי השימוש: אינדוקס, חיפוש,  │  ← Application
-│                סריקת קבצים                    │
+│  services/   Use cases: indexing, search,    │  ← Application
+│              renaming, file scanning         │
 ├──────────────────────┬───────────────────────┤
 │  ocr/                │  storage/             │  ← Infrastructure
-│  תמונה → טקסט        │  SQLite + FTS5        │
+│  image → text        │  SQLite + FTS5        │
 ├──────────────────────┴───────────────────────┤
-│  domain/       אובייקטי נתונים פשוטים, בלי I/O│  ← Domain
+│  domain/     Plain data objects, no I/O      │  ← Domain
 └──────────────────────────────────────────────┘
-        container.py מחבר את כל החלקים (Composition Root)
+      container.py wires everything together (Composition Root)
 ```
 
-**עקרונות שכדאי להציג:**
+**Design principles:**
 
-1. **הפרדת אחריות (Separation of Concerns)**: רק `storage/` מכיר SQL, רק `ocr/` מכיר Tesseract, ורק `server/` מכיר MCP. אפשר להחליף כל אחד מהם בלי לגעת בשאר.
-2. **תלות בממשק ולא במימוש (Dependency Inversion)**: השירותים תלויים ב-`TextExtractor` (Protocol), לא ב-Tesseract. בטסטים מחליפים אותו ב-`FakeExtractor`, כך שהם רצים בשנייה בלי OCR אמיתי.
-3. **הזרקת תלויות (Dependency Injection)**: כל מחלקה מקבלת את מה שהיא צריכה בבנאי. החיבור עצמו קורה במקום אחד בלבד, `container.py`.
-4. **Repository Pattern**: `ScreenshotRepository` מסתיר את מסד הנתונים מאחורי מתודות כמו `search()` ו-`save()`.
-5. **עמידות וביצועים**: תמונה פגומה לא עוצרת סריקה; כל סריקה מוגבלת בזמן (40 שניות) ומתחילה מהצילומים החדשים ביותר, כך שאפשר לחפש בהם מיד; OCR רץ על כמה תמונות במקביל; `view_screenshot` מסרב לפתוח קבצים שלא באינדקס (אבטחה).
-6. **מיגרציות לסכמה**: `PRAGMA user_version` מאפשר לשדרג את מבנה מסד הנתונים בלי לאבד נתונים. כך בדיוק נוספה טבלת `rename_history` בגרסה 2: אינדקס קיים משתדרג אוטומטית.
-7. **לוגיקה טהורה בנפרד**: כללי השמות (`naming.py`) הם פונקציות בלי גישה לדיסק, ולכן קל לבדוק אותן בטסטים.
+1. **Separation of Concerns**: only `storage/` knows SQL, only `ocr/` knows Tesseract, and only `server/` knows MCP. Each can be replaced without touching the others.
+2. **Dependency Inversion**: services depend on the `TextExtractor` protocol, not on Tesseract. Tests swap in a `FakeExtractor`, so they run in about a second without real OCR.
+3. **Dependency Injection**: every class receives what it needs through its constructor. The wiring happens in one place only, `container.py`.
+4. **Repository Pattern**: `ScreenshotRepository` hides the database behind methods like `search()` and `save()`.
+5. **Resilience and performance**: one broken image never stops a scan; each scan call is time-limited (40 seconds) and starts with the newest screenshots, so they are searchable right away; OCR runs on several images in parallel; `view_screenshot` refuses files that are not in the index (security).
+6. **Schema migrations**: `PRAGMA user_version` lets the database structure be upgraded without losing data. That is how the `rename_history` table was added in version 2: an existing index upgrades automatically.
+7. **Pure logic kept separate**: the file-naming rules (`naming.py`) are functions with no disk access, so they are easy to unit-test.
 
 ---
 
-## מבנה התיקיות
+## Folder structure
 
 ```
 screenshot-search-mcp/
-├── pyproject.toml              הגדרות הפרויקט, תלויות ופקודת ההרצה
-├── README.md
+├── pyproject.toml              Project settings, dependencies, entry point
+├── README.md                   This file (English)
+├── README.he.md                Hebrew version
 ├── src/screenshot_search/
-│   ├── __main__.py             נקודת הכניסה: python -m screenshot_search
-│   ├── config.py               הגדרות ממשתני סביבה, עם ברירות מחדל
-│   ├── container.py            חיבור כל הרכיבים (Composition Root)
+│   ├── __main__.py             Entry point: python -m screenshot_search
+│   ├── config.py               Settings from environment variables, with defaults
+│   ├── container.py            Wires all components (Composition Root)
 │   ├── domain/
-│   │   └── models.py           ImageFile, SearchHit, ScanReport, IndexStats
+│   │   └── models.py           ImageFile, SearchHit, ScanReport, IndexStats, ...
 │   ├── ocr/
-│   │   ├── base.py             הממשק TextExtractor
-│   │   ├── preprocessing.py    הכנת התמונה: גווני אפור, הגדלה, היפוך מצב כהה
-│   │   └── tesseract.py        המימוש עם Tesseract
+│   │   ├── base.py             The TextExtractor interface
+│   │   ├── preprocessing.py    Image prep: grayscale, upscaling, dark-mode inversion
+│   │   └── tesseract.py        Tesseract implementation
 │   ├── storage/
-│   │   ├── schema.py           טבלאות, אינדקס FTS5 ומיגרציות
-│   │   └── repository.py       כל השאילתות
+│   │   ├── schema.py           Tables, FTS5 index and migrations
+│   │   └── repository.py       All SQL queries
 │   ├── services/
-│   │   ├── file_scanner.py     מציאת קובצי תמונה בתיקיות
-│   │   ├── indexing_service.py סנכרון האינדקס מול הדיסק
-│   │   ├── naming.py           כללי שמות קבצים (פונקציות טהורות)
-│   │   ├── rename_service.py   הצעת שמות, שינוי וביטול
-│   │   └── search_service.py   חיפוש, טקסט מלא, תמונה
+│   │   ├── file_scanner.py     Finds image files in folders
+│   │   ├── indexing_service.py Keeps the index in sync with the disk
+│   │   ├── naming.py           File-naming rules (pure functions)
+│   │   ├── rename_service.py   Name suggestions, renaming and undo
+│   │   └── search_service.py   Search, full text, image access
 │   └── server/
-│       ├── app.py              הגדרת תשעת כלי ה-MCP
-│       └── formatting.py       עיצוב התשובות ל-Claude
+│       ├── app.py              The nine MCP tools
+│       └── formatting.py       Formats the replies Claude reads
 └── tests/
-    ├── conftest.py             FakeExtractor ו-fixtures משותפים
-    ├── unit/                   טסטים מהירים, בלי Tesseract
-    └── integration/            OCR אמיתי על תמונות שנוצרות בטסט
+    ├── conftest.py             FakeExtractor and shared fixtures
+    ├── unit/                   Fast tests, no Tesseract needed
+    └── integration/            Real OCR on images generated by the test
 ```
 
 ---
 
-## התקנה (Windows)
+## Installation (Windows)
 
-**1. התקנת Tesseract** (המנוע שקורא טקסט מתמונות)
-הורידי את ההתקנה מ-[UB-Mannheim/tesseract](https://github.com/UB-Mannheim/tesseract/wiki). במהלך ההתקנה, תחת *Additional language data*, סמני **Hebrew**.
-ההתקנה נכנסת ל-`C:\Program Files\Tesseract-OCR\`, והשרת מוצא אותה שם לבד.
+**1. Install Tesseract** (the engine that reads text from images)
+Download the installer from [UB-Mannheim/tesseract](https://github.com/UB-Mannheim/tesseract/wiki). During setup, under *Additional language data*, select **Hebrew**.
+It installs to `C:\Program Files\Tesseract-OCR\`, where the server finds it automatically.
 
-**2. התקנת הפרויקט**
+**2. Install the project**
 ```bash
 cd screenshot-search-mcp
-python -m venv .venv
-.venv\Scripts\activate
-pip install -e ".[dev]"
+py -m venv .venv
+.venv\Scripts\python.exe -m pip install -e ".[dev]"
 ```
 
-**3. הרצת הטסטים**
+**3. Run the tests**
 ```bash
-python -m pytest -v
+.venv\Scripts\python.exe -m pytest -v
 ```
 
-**4. חיבור ל-Claude Desktop**
-פתחי את `%APPDATA%\Claude\claude_desktop_config.json` והוסיפי (לשנות את הנתיבים לשלך):
+**4. Connect to Claude Desktop**
+In Claude Desktop open **Settings → Developer → Edit Config** and add (use your own paths):
 
 ```json
 {
@@ -134,31 +137,31 @@ python -m pytest -v
 }
 ```
 
-אחרי זה צריך לסגור את Claude Desktop לגמרי ולפתוח מחדש.
+Then quit Claude Desktop completely and open it again.
 
-**5. לנסות!**
-> "תסרוק את צילומי המסך שלי ותמצא את זה עם מספר ההזמנה"
+**5. Try it**
+> "Scan my screenshots and find the one with the order number"
 >
-> "תציע שמות חדשים לצילומי המסך לפי מה שכתוב בהם"
+> "Suggest new names for my screenshots based on what's in them"
 
 ---
 
-## הגדרות (משתני סביבה, כולן אופציונליות)
+## Settings (environment variables, all optional)
 
-| משתנה | ברירת מחדל | הסבר |
+| Variable | Default | Description |
 |---|---|---|
-| `SCREENSHOT_DIRS` | `Pictures\Screenshots` ו-OneDrive | כמה תיקיות מופרדות ב-`;` |
-| `SCREENSHOT_DB` | `~/.screenshot_search/index.db` | מיקום קובץ האינדקס |
-| `OCR_LANGS` | `heb+eng` | שפות ל-Tesseract |
-| `TESSERACT_CMD` | זיהוי אוטומטי | נתיב מלא ל-`tesseract.exe` |
-| `MAX_NEW_PER_SCAN` | `300` | כמה תמונות חדשות לכל היותר בקריאה אחת |
-| `SCAN_SECONDS` | `40` | כמה זמן קריאת סריקה אחת רצה לפני שהיא מחזירה תשובה |
-| `OCR_WORKERS` | מספר הליבות פחות 1 (עד 4) | כמה תמונות נקראות במקביל |
+| `SCREENSHOT_DIRS` | `Pictures\Screenshots` and the OneDrive equivalent | Several folders separated by `;` |
+| `SCREENSHOT_DB` | `~/.screenshot_search/index.db` | Location of the index file |
+| `OCR_LANGS` | `heb+eng` | Tesseract languages |
+| `TESSERACT_CMD` | auto-detected | Full path to `tesseract.exe` |
+| `MAX_NEW_PER_SCAN` | `300` | Maximum new images per scan call |
+| `SCAN_SECONDS` | `40` | How long one scan call runs before returning |
+| `OCR_WORKERS` | CPU cores − 1 (max 4) | How many images are read in parallel |
 
 ---
 
-## רעיונות להרחבה
+## Ideas for extension
 
-- **חיפוש לפי משמעות**: הוספת embeddings, כדי ש"הקבלה על המקרר" ימצא גם "חשבונית מקרר". זה מימוש נוסף לשכבת `storage/` בלבד.
-- **מנוע OCR נוסף**: מחלקה חדשה שמממשת `TextExtractor` (למשל EasyOCR) ושינוי שורה אחת ב-`container.py`.
-- **מעקב אוטומטי**: הספרייה `watchdog` יכולה לאנדקס צילום מסך ברגע שהוא נשמר.
+- **Semantic search**: add embeddings so "the fridge receipt" also finds "refrigerator invoice". This only adds an implementation in the `storage/` layer.
+- **Another OCR engine**: a new class implementing `TextExtractor` (e.g. EasyOCR) and a one-line change in `container.py`.
+- **Automatic watching**: the `watchdog` library could index a screenshot the moment it is saved.
