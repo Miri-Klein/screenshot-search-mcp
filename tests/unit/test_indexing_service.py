@@ -1,3 +1,5 @@
+import pytest
+
 from screenshot_search.config import IMAGE_EXTENSIONS
 from screenshot_search.services import FileScanner, IndexingService
 from tests.conftest import touch
@@ -80,3 +82,17 @@ def test_parallel_workers_index_everything(shots, repo, fake_ocr):
         touch(shots, name)
     service = IndexingService(repo, fake_ocr, FileScanner(IMAGE_EXTENSIONS), workers=3)
     assert service.sync([shots]).indexed == 3
+
+
+def test_a_real_bug_is_not_swallowed(shots, repo):
+    class BuggyExtractor:
+        def extract(self, image_path):
+            raise ZeroDivisionError("bug in our code")
+
+        def describe(self):
+            return "buggy"
+
+    touch(shots, "wifi.png")
+    service = IndexingService(repo, BuggyExtractor(), FileScanner(IMAGE_EXTENSIONS), workers=1)
+    with pytest.raises(ZeroDivisionError):
+        service.sync([shots])

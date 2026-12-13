@@ -11,7 +11,8 @@
 - **אינדוקס מצטבר**: רק תמונות חדשות או ששונו עוברות OCR, ותמונות שנמחקו יוצאות מהאינדקס
 - **שינוי שמות לפי התוכן**: "Screenshot 2026-12-06 101010.png" הופך ל-"2026-12-06 סיסמה לוויפי.png", רק אחרי אישור, ועם אפשרות ביטול
 - תמיכה בצילומי מסך במצב כהה (Dark mode)
-- 53 טסטים, כולל בדיקת OCR אמיתית מקצה לקצה
+- 61 טסטים, כולל בדיקת OCR אמיתית מקצה לקצה
+- כל החלטות התכנון והסיבות להן: [DECISIONS.md](DECISIONS.md)
 
 ---
 
@@ -70,12 +71,15 @@
 ```
 screenshot-search-mcp/
 ├── pyproject.toml              הגדרות הפרויקט, תלויות ופקודת ההרצה
-├── README.md
+├── README.md                   באנגלית
+├── README.he.md                בעברית
+├── DECISIONS.md                יומן החלטות
 ├── src/screenshot_search/
 │   ├── __main__.py             נקודת הכניסה: python -m screenshot_search
 │   ├── config.py               הגדרות ממשתני סביבה, עם ברירות מחדל
 │   ├── container.py            חיבור כל הרכיבים (Composition Root)
 │   ├── domain/
+│   │   ├── exceptions.py       מחלקת שגיאה בסיסית אחת, ומחלקה לכל סוג תקלה
 │   │   └── models.py           ImageFile, SearchHit, ScanReport, IndexStats
 │   ├── ocr/
 │   │   ├── base.py             הממשק TextExtractor

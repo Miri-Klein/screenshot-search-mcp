@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from screenshot_search.config import IMAGE_EXTENSIONS
+from screenshot_search.domain import OcrError
 from screenshot_search.services import FileScanner, IndexingService, SearchService
 from screenshot_search.storage import ScreenshotRepository
 
@@ -22,7 +23,7 @@ class FakeExtractor:
     def extract(self, image_path: Path) -> str:
         self.calls.append(image_path)
         if image_path.name not in self.texts:
-            raise ValueError("unreadable image")
+            raise OcrError(f"{image_path.name}: unreadable image")
         return self.texts[image_path.name]
 
     def describe(self) -> str:

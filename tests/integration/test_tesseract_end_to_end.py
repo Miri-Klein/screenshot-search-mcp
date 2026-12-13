@@ -64,3 +64,12 @@ def test_real_screenshots_are_searchable(tmp_path, repo, ocr):
     assert [h.path.name for h in search.search("48213")] == ["order.png"]
     assert [h.path.name for h in search.search("99812")] == ["dark.png"]
     assert [h.path.name for h in search.search("סיסמה")] == ["wifi.png"]
+
+
+def test_corrupt_image_becomes_ocr_error(tmp_path, ocr):
+    from screenshot_search.domain import OcrError
+
+    broken = tmp_path / "broken.png"
+    broken.write_bytes(b"this is not a png")
+    with pytest.raises(OcrError, match="broken.png"):
+        ocr.extract(broken)

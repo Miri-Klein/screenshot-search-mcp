@@ -9,7 +9,7 @@ from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from ..domain import ImageFile, ScanReport
+from ..domain import ImageFile, OcrError, ScanReport
 from ..ocr import TextExtractor
 from ..storage import ScreenshotRepository
 from .file_scanner import FileScanner
@@ -79,10 +79,10 @@ class IndexingService:
         report.removed = self._forget_deleted()
         return report
 
-    def _read(self, image: ImageFile) -> str | Exception:
+    def _read(self, image: ImageFile) -> str | OcrError:
         try:
             return self.extractor.extract(image.path)
-        except Exception as exc:  # one bad image must not stop the whole scan
+        except OcrError as exc:  # one bad image must not stop the whole scan; real bugs still surface
             return exc
 
     def _forget_deleted(self) -> int:

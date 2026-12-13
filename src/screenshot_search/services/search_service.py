@@ -5,14 +5,10 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from ..domain import IndexStats, SearchHit
+from ..domain import IndexStats, ScreenshotNotIndexed, SearchHit
 from ..storage import ScreenshotRepository
 
 MAX_LIMIT = 50
-
-
-class ScreenshotNotIndexed(LookupError):
-    """Raised for a path that is not in the index (or was deleted from disk)."""
 
 
 class SearchService:

@@ -7,6 +7,7 @@ from pathlib import Path
 import pytesseract
 from PIL import Image
 
+from ..domain import OcrError
 from .preprocessing import clean_text, prepare_for_ocr
 
 
@@ -17,9 +18,12 @@ class TesseractExtractor:
             pytesseract.pytesseract.tesseract_cmd = tesseract_cmd
 
     def extract(self, image_path: Path) -> str:
-        with Image.open(image_path) as img:
-            prepared = prepare_for_ocr(img)
-        text = pytesseract.image_to_string(prepared, lang=self.languages)
+        try:
+            with Image.open(image_path) as img:
+                prepared = prepare_for_ocr(img)
+            text = pytesseract.image_to_string(prepared, lang=self.languages)
+        except (OSError, pytesseract.TesseractError) as exc:
+            raise OcrError(f"{image_path.name}: {exc}") from exc
         return clean_text(text)
 
     def describe(self) -> str:

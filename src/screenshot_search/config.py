@@ -18,6 +18,8 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
+from .domain.exceptions import ConfigError
+
 IMAGE_EXTENSIONS: frozenset[str] = frozenset(
     {".png", ".jpg", ".jpeg", ".bmp", ".webp", ".tif", ".tiff"}
 )
@@ -45,10 +47,23 @@ class Settings:
             ).expanduser(),
             ocr_languages=env.get("OCR_LANGS") or "heb+eng",
             tesseract_cmd=_tesseract_cmd(env.get("TESSERACT_CMD")),
-            max_new_per_scan=int(env.get("MAX_NEW_PER_SCAN") or 300),
-            scan_seconds=float(env.get("SCAN_SECONDS") or 40),
-            ocr_workers=int(env["OCR_WORKERS"]) if env.get("OCR_WORKERS") else None,
+            max_new_per_scan=_number(env, "MAX_NEW_PER_SCAN", int, 300),
+            scan_seconds=_number(env, "SCAN_SECONDS", float, 40.0),
+            ocr_workers=_number(env, "OCR_WORKERS", int, None),
         )
+
+
+def _number(env: dict[str, str], name: str, kind: type, default):
+    raw = (env.get(name) or "").strip()
+    if not raw:
+        return default
+    try:
+        value = kind(raw)
+    except ValueError:
+        raise ConfigError(f"{name} must be a number, got {raw!r}") from None
+    if value <= 0:
+        raise ConfigError(f"{name} must be greater than 0, got {raw!r}")
+    return value
 
 
 def _folders(raw: str) -> tuple[Path, ...]:

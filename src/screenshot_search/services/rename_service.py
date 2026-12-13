@@ -13,7 +13,7 @@ import logging
 from datetime import datetime
 from pathlib import Path
 
-from ..domain import NameSuggestion, RenameResult
+from ..domain import NameSuggestion, RenameError, RenameResult
 from ..storage import ScreenshotRepository
 from . import naming
 
@@ -50,28 +50,34 @@ class RenameService:
         return out
 
     def rename(self, path: str, new_name: str) -> RenameResult:
+        """Rename one file. Failures are returned, not raised, so a batch never stops halfway."""
         old = Path(path)
-        if not self.repository.contains(old) or not old.is_file():
-            return RenameResult(old, None, "not an indexed screenshot")
+        try:
+            return RenameResult(old, self._rename(old, new_name))
+        except RenameError as exc:
+            return RenameResult(old, None, str(exc))
 
+    def _rename(self, old: Path, new_name: str) -> Path:
+        if not self.repository.contains(old) or not old.is_file():
+            raise RenameError("not an indexed screenshot")
         # Claude may send "name" or "name.png"; the original extension is always kept.
         if new_name.lower().endswith(old.suffix.lower()):
             new_name = new_name[: -len(old.suffix)]
         stem = naming.sanitize(new_name)
         if not stem:
-            return RenameResult(old, None, "the new name is empty after removing illegal characters")
+            raise RenameError("the new name is empty after removing illegal characters")
         if stem == old.stem:
-            return RenameResult(old, old)  # nothing to do
+            return old  # nothing to do
 
         taken = {p.name.lower() for p in old.parent.iterdir() if p != old}
         new = old.with_name(naming.unique_name(stem, old.suffix, taken))
         try:
             old.rename(new)
         except OSError as exc:  # e.g. the image is open in another program
-            return RenameResult(old, None, str(exc))
+            raise RenameError(str(exc)) from exc
         self.repository.record_rename(old, new)
         log.info("Renamed %s -> %s", old.name, new.name)
-        return RenameResult(old, new)
+        return new
 
     def rename_many(self, renames: list[tuple[str, str]]) -> list[RenameResult]:
         return [self.rename(path, name) for path, name in renames]
@@ -80,17 +86,20 @@ class RenameService:
         """Undo the last `count` renames, newest first."""
         results = []
         for rename_id, old, new in self.repository.last_renames(count):
-            if not new.is_file():
-                results.append(RenameResult(new, None, "the renamed file no longer exists"))
-                continue
-            if old.exists():
-                results.append(RenameResult(new, None, f"another file already uses the name {old.name}"))
-                continue
             try:
-                new.rename(old)
-            except OSError as exc:
+                self._restore(rename_id, old, new)
+                results.append(RenameResult(new, old))
+            except RenameError as exc:
                 results.append(RenameResult(new, None, str(exc)))
-                continue
-            self.repository.record_undo(rename_id, new, old)
-            results.append(RenameResult(new, old))
         return results
+
+    def _restore(self, rename_id: int, old: Path, new: Path) -> None:
+        if not new.is_file():
+            raise RenameError("the renamed file no longer exists")
+        if old.exists():
+            raise RenameError(f"another file already uses the name {old.name}")
+        try:
+            new.rename(old)
+        except OSError as exc:
+            raise RenameError(str(exc)) from exc
+        self.repository.record_undo(rename_id, new, old)

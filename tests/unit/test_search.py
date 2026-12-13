@@ -81,3 +81,8 @@ def test_make_snippet_trims_long_text():
     text = "x " * 200 + "needle" + " y" * 200
     s = make_snippet(text, ["needle"], width=10)
     assert s.startswith("…") and s.endswith("…") and "[needle]" in s
+
+
+def test_project_errors_share_one_base_class():
+    from screenshot_search.domain import ScreenshotSearchError
+    assert issubclass(ScreenshotNotIndexed, ScreenshotSearchError)

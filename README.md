@@ -10,7 +10,8 @@ Ask Claude "find the screenshot with the Wi-Fi password", and it finds it, shows
 - **Incremental indexing**: only new or changed images are OCR'd, and deleted images are removed from the index
 - **Rename by content**: `Screenshot 2026-12-06 101010.png` becomes `2026-12-06 WiFi password.png`, only after approval, and every rename can be undone
 - Dark-mode screenshots are supported
-- 53 tests, including a real end-to-end OCR test
+- 61 tests, including a real end-to-end OCR test
+- Every design choice and its reasons: [DECISIONS.md](DECISIONS.md)
 
 ---
 
@@ -72,11 +73,13 @@ screenshot-search-mcp/
 ├── pyproject.toml              Project settings, dependencies, entry point
 ├── README.md                   This file (English)
 ├── README.he.md                Hebrew version
+├── DECISIONS.md                Decision log: options, choice, and why
 ├── src/screenshot_search/
 │   ├── __main__.py             Entry point: python -m screenshot_search
 │   ├── config.py               Settings from environment variables, with defaults
 │   ├── container.py            Wires all components (Composition Root)
 │   ├── domain/
+│   │   ├── exceptions.py       One base error class, one class per concern
 │   │   └── models.py           ImageFile, SearchHit, ScanReport, IndexStats, ...
 │   ├── ocr/
 │   │   ├── base.py             The TextExtractor interface
