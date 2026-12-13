@@ -74,6 +74,7 @@ screenshot-search-mcp/
 ├── README.md                   This file (English)
 ├── README.he.md                Hebrew version
 ├── DECISIONS.md                Decision log: options, choice, and why
+├── DECISIONS.he.md             Decision log in Hebrew
 ├── src/screenshot_search/
 │   ├── __main__.py             Entry point: python -m screenshot_search
 │   ├── config.py               Settings from environment variables, with defaults

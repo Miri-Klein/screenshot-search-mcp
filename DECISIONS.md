@@ -1,5 +1,7 @@
 # Decision Log
 
+**English** | [עברית](DECISIONS.he.md)
+
 Each decision: the options, what was chosen, and why.
 
 ---

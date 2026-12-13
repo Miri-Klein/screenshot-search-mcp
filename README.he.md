@@ -12,7 +12,7 @@
 - **שינוי שמות לפי התוכן**: "Screenshot 2026-12-06 101010.png" הופך ל-"2026-12-06 סיסמה לוויפי.png", רק אחרי אישור, ועם אפשרות ביטול
 - תמיכה בצילומי מסך במצב כהה (Dark mode)
 - 61 טסטים, כולל בדיקת OCR אמיתית מקצה לקצה
-- כל החלטות התכנון והסיבות להן: [DECISIONS.md](DECISIONS.md)
+- כל החלטות התכנון והסיבות להן: [DECISIONS.he.md](DECISIONS.he.md)
 
 ---
 
@@ -73,7 +73,8 @@ screenshot-search-mcp/
 ├── pyproject.toml              הגדרות הפרויקט, תלויות ופקודת ההרצה
 ├── README.md                   באנגלית
 ├── README.he.md                בעברית
-├── DECISIONS.md                יומן החלטות
+├── DECISIONS.md                יומן החלטות (אנגלית)
+├── DECISIONS.he.md             יומן החלטות (עברית)
 ├── src/screenshot_search/
 │   ├── __main__.py             נקודת הכניסה: python -m screenshot_search
 │   ├── config.py               הגדרות ממשתני סביבה, עם ברירות מחדל
