@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "screenshot-search-mcp"
+version = "1.0.0"
+description = "MCP server that makes the text inside your screenshots searchable (OCR + SQLite FTS5)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp>=2.3",
+    "pytesseract>=0.3.10",
+    "pillow>=10.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+screenshot-search-mcp = "screenshot_search.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/screenshot_search"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+markers = ["integration: needs a real Tesseract installation"]
